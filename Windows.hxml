@@ -1,0 +1,32 @@
+# Libraries
+
+--library genesis
+--library portal
+
+# Defines
+
+--define windows
+--define analyzer-optimize
+--define message.reporting=pretty
+
+# Setup
+
+--class-path Source
+--main Main
+--cpp Binary/desktop
+
+# Copy Assets
+
+--cmd xcopy /E /I /Y Assets Binary\desktop\assets > nul
+
+# Copy Plugins for LibVLC
+
+--cmd xcopy /E /I /Y Source\vlc\project\plugins\Windows Binary\desktop\plugins > nul
+--cmd echo F | xcopy /E /I /Y Source\vlc\project\lib\Windows\libvlc.dll Binary\desktop\libvlc.dll > nul
+--cmd echo F | xcopy /E /I /Y Source\vlc\project\lib\Windows\libvlccore.dll Binary\desktop\libvlccore.dll > nul
+
+# Run
+
+--cmd cd Binary\desktop
+
+--cmd Main.exe
