@@ -19,6 +19,7 @@ import genesis.GsTexture;
 import genesis.GsUniformLocation;
 import genesis.GsVtxLayout;
 
+import haxe.Resource;
 import haxe.io.Bytes;
 import haxe.io.BytesData;
 import haxe.io.Path;
@@ -29,7 +30,6 @@ import portal.PtConfig;
 import portal.PtWindow;
 
 import sys.FileSystem;
-import sys.io.File;
 import sys.thread.Mutex;
 
 import vlc.LibVLC;
@@ -81,7 +81,7 @@ static void video_display(void *opaque, void *picture)
 class Main
 {
 	@:noCompletion
-	private static final VERTEX_BUFFER_DATA:Array<Float32> = [
+	private static var VERTEX_BUFFER_DATA:Array<Float32> = [
 		-1.0, -1.0, 0.0, 0.0, 1.0,
 		 1.0, -1.0, 0.0, 1.0, 1.0,
 		 1.0,  1.0, 0.0, 1.0, 0.0,
@@ -152,12 +152,14 @@ class Main
 		args.push_back("--no-xlib");
 		args.push_back("--quiet");
 
+		#if windows
 		final pluginPath:String = Path.join([Path.directory(Sys.programPath()), 'plugins']);
 
 		if (FileSystem.exists(Path.join([pluginPath, 'plugins.dat'])))
 			args.push_back("--no-plugins-scan");
 		else
 			args.push_back("--reset-plugins-cache");
+		#end
 
 		vlcInstance = LibVLC.alloc(args.size(), args.data());
 
@@ -179,11 +181,11 @@ class Main
 		commandList = Genesis.createCommandList();
 
 		#if (emscripten || android)
-		vertexShader = Genesis.createShader(GS_SHADER_TYPE_VERTEX, File.getContent('assets/Shaders/GLES/default.vert'));
-		fragmentShader = Genesis.createShader(GS_SHADER_TYPE_FRAGMENT, File.getContent('assets/Shaders/GLES/default.frag'));
+		vertexShader = Genesis.createShader(GS_SHADER_TYPE_VERTEX, Resource.getString('assets/Shaders/GLES/default.vert'));
+		fragmentShader = Genesis.createShader(GS_SHADER_TYPE_FRAGMENT, Resource.getString('assets/Shaders/GLES/default.frag'));
 		#else
-		vertexShader = Genesis.createShader(GS_SHADER_TYPE_VERTEX, File.getContent('assets/Shaders/GL/default.vert'));
-		fragmentShader = Genesis.createShader(GS_SHADER_TYPE_FRAGMENT, File.getContent('assets/Shaders/GL/default.frag'));
+		vertexShader = Genesis.createShader(GS_SHADER_TYPE_VERTEX, Resource.getString('assets/Shaders/GL/default.vert'));
+		fragmentShader = Genesis.createShader(GS_SHADER_TYPE_FRAGMENT, Resource.getString('assets/Shaders/GL/default.frag'));
 		#end
 
 		program = Genesis.createProgram();
@@ -215,8 +217,8 @@ class Main
 
 			LibVLC.video_set_format(vlcMediaPlayer, "RGBA", VIDEO_WIDTH, VIDEO_HEIGHT, VIDEO_WIDTH * 4);
 
-			vlcMedia = LibVLC.media_new_path(vlcInstance,
-				Path.join([Path.directory(Sys.programPath()), 'assets/Videos/stressPicoCutscene.mp4']).replace('/', '\\'));
+			vlcMedia = LibVLC.media_new_location(vlcInstance,
+				'https://github.com/FunkinCrew/funkin.assets/raw/refs/heads/main/videos/videos/stressCutscene.mp4');
 
 			LibVLC.media_player_set_media(vlcMediaPlayer, vlcMedia);
 
@@ -241,12 +243,47 @@ class Main
 	}
 
 	@:noCompletion
+	private function resizeQuad():Void
+	{
+		var winW = window.getFramebufferWidth();
+		var winH = window.getFramebufferHeight();
+		var vidW = VIDEO_WIDTH;
+		var vidH = VIDEO_HEIGHT;
+
+		var winAspect = winW / winH;
+		var vidAspect = vidW / vidH;
+
+		var scaleX = 1.0;
+		var scaleY = 1.0;
+
+		if (winAspect > vidAspect)
+		{
+			scaleX = vidAspect / winAspect;
+		}
+		else
+		{
+			scaleY = winAspect / vidAspect;
+		}
+
+		VERTEX_BUFFER_DATA = [
+			-scaleX, -scaleY, 0.0, 0.0, 1.0,
+			 scaleX, -scaleY, 0.0, 1.0, 1.0,
+			 scaleX,  scaleY, 0.0, 1.0, 0.0,
+			-scaleX,  scaleY, 0.0, 0.0, 0.0
+		];
+
+		vertexBuffer.setData(VERTEX_BUFFER_DATA);
+	}
+
+	@:noCompletion
 	private function loopFramework():Void
 	{
 		if (!window.shouldWindowClose())
 		{
-			if (commandList != null)
+			if (commandList != null && vlcTexture != null)
 			{
+				resizeQuad();
+
 				if (vlcTextureShouldUpdate)
 				{
 					{
@@ -311,6 +348,7 @@ class Main
 
 		Portal.shutdown();
 
+		if (vlcInstance != null)
 		{
 			if (LibVLC.media_player_is_playing(vlcMediaPlayer) > 0)
 				LibVLC.media_player_stop(vlcMediaPlayer);

@@ -15,9 +15,10 @@
 --main Main
 --cpp Binary/desktop
 
-# Copy Assets
+# Resources
 
---cmd xcopy /E /I /Y Assets Binary\desktop\assets > nul
+--resource Assets/Shaders/GL/default.frag@assets/Shaders/GL/default.frag
+--resource Assets/Shaders/GL/default.vert@assets/Shaders/GL/default.vert
 
 # Copy Plugins for LibVLC
 
